@@ -10,6 +10,8 @@ import SwiftData
 
 @main
 struct vibeApp: App {
+    @StateObject var auth = AuthManager()
+
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             Item.self,
@@ -25,8 +27,14 @@ struct vibeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            VibeLandingPage()
+            if auth.isLoggedIn {
+                Text("Logged in!")
+            } else {
+                SplashScreen()
+            }
         }
+        .environmentObject(auth)
         .modelContainer(sharedModelContainer)
     }
 }

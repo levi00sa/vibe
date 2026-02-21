@@ -6,6 +6,15 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		DDD37C022F4989A60046CC5B /* Auth in Frameworks */ = {isa = PBXBuildFile; productRef = DDD37C012F4989A60046CC5B /* Auth */; };
+		DDD37C042F4989A60046CC5B /* Functions in Frameworks */ = {isa = PBXBuildFile; productRef = DDD37C032F4989A60046CC5B /* Functions */; };
+		DDD37C062F4989A60046CC5B /* PostgREST in Frameworks */ = {isa = PBXBuildFile; productRef = DDD37C052F4989A60046CC5B /* PostgREST */; };
+		DDD37C082F4989A60046CC5B /* Realtime in Frameworks */ = {isa = PBXBuildFile; productRef = DDD37C072F4989A60046CC5B /* Realtime */; };
+		DDD37C0A2F4989A60046CC5B /* Storage in Frameworks */ = {isa = PBXBuildFile; productRef = DDD37C092F4989A60046CC5B /* Storage */; };
+		DDD37C0F2F498AE70046CC5B /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = DDD37C0E2F498AE70046CC5B /* Supabase */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		DD9E500F2F448C010029BF02 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -29,9 +38,22 @@
 		DD9E50182F448C010029BF02 /* vibeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = vibeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		DDD37C122F498E680046CC5B /* Exceptions for "vibe" folder in "vibe" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = DD9E4FFE2F448BFF0029BF02 /* vibe */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		DD9E50012F448BFF0029BF02 /* vibe */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				DDD37C122F498E680046CC5B /* Exceptions for "vibe" folder in "vibe" target */,
+			);
 			path = vibe;
 			sourceTree = "<group>";
 		};
@@ -52,6 +74,12 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DDD37C062F4989A60046CC5B /* PostgREST in Frameworks */,
+				DDD37C042F4989A60046CC5B /* Functions in Frameworks */,
+				DDD37C0F2F498AE70046CC5B /* Supabase in Frameworks */,
+				DDD37C022F4989A60046CC5B /* Auth in Frameworks */,
+				DDD37C0A2F4989A60046CC5B /* Storage in Frameworks */,
+				DDD37C082F4989A60046CC5B /* Realtime in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -78,6 +106,7 @@
 				DD9E50012F448BFF0029BF02 /* vibe */,
 				DD9E50112F448C010029BF02 /* vibeTests */,
 				DD9E501B2F448C010029BF02 /* vibeUITests */,
+				DDD37C0D2F498AE70046CC5B /* Frameworks */,
 				DD9E50002F448BFF0029BF02 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -90,6 +119,13 @@
 				DD9E50182F448C010029BF02 /* vibeUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		DDD37C0D2F498AE70046CC5B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -112,6 +148,12 @@
 			);
 			name = vibe;
 			packageProductDependencies = (
+				DDD37C012F4989A60046CC5B /* Auth */,
+				DDD37C032F4989A60046CC5B /* Functions */,
+				DDD37C052F4989A60046CC5B /* PostgREST */,
+				DDD37C072F4989A60046CC5B /* Realtime */,
+				DDD37C092F4989A60046CC5B /* Storage */,
+				DDD37C0E2F498AE70046CC5B /* Supabase */,
 			);
 			productName = vibe;
 			productReference = DD9E4FFF2F448BFF0029BF02 /* vibe.app */;
@@ -195,6 +237,9 @@
 			);
 			mainGroup = DD9E4FF62F448BFF0029BF02;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				DDD37BF32F4982D50046CC5B /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = DD9E50002F448BFF0029BF02 /* Products */;
 			projectDirPath = "";
@@ -390,6 +435,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9K26226MUH;
@@ -398,6 +444,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = vibe/Info.plist;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -434,6 +481,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9K26226MUH;
@@ -442,6 +490,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = vibe/Info.plist;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -615,6 +664,50 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		DDD37BF32F4982D50046CC5B /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.5.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		DDD37C012F4989A60046CC5B /* Auth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = DDD37BF32F4982D50046CC5B /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Auth;
+		};
+		DDD37C032F4989A60046CC5B /* Functions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = DDD37BF32F4982D50046CC5B /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Functions;
+		};
+		DDD37C052F4989A60046CC5B /* PostgREST */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = DDD37BF32F4982D50046CC5B /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = PostgREST;
+		};
+		DDD37C072F4989A60046CC5B /* Realtime */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = DDD37BF32F4982D50046CC5B /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Realtime;
+		};
+		DDD37C092F4989A60046CC5B /* Storage */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = DDD37BF32F4982D50046CC5B /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Storage;
+		};
+		DDD37C0E2F498AE70046CC5B /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = DDD37BF32F4982D50046CC5B /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = DD9E4FF72F448BFF0029BF02 /* Project object */;
 }
