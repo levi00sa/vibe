@@ -23,22 +23,13 @@ struct CreateAccount: View {
                 VStack(spacing: 24) {
                     Spacer(minLength: 24)
                     
-                    VStack(alignment: .leading, spacing: -4) {
-                        Text("Welcome.")
-                            .font(Font.custom("halfre", size: 48).weight(.bold))
-                            .foregroundStyle(.black)
-                        Text("Let's get to it.")
-                            .font(Font.custom("halfre", size: 48).weight(.bold))
-                            .foregroundStyle(.black)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24)
+                    OnboardingTitle(lineOne: "Welcome.", lineTwo: "Let's get to it.")
                     
                     // Logo / illustration
                     Image("loginscreen").resizable().scaledToFit().frame(height: 300)
                     
                     VStack(spacing: 12) {
-                        ContinueButton(title: "Continue with email address", systemImage: "envelope.fill") {
+                        AuthContinueButton(title: "Continue with email address", systemImage: "envelope.fill") {
                             // Navigate to email flow
                             gotoEmailSignup = true
                         }
@@ -46,15 +37,15 @@ struct CreateAccount: View {
                             EmailSignup()
                         }
                         
-                        ContinueButton(title: "Continue with Apple", systemImage: "apple.logo") {
+                        AuthContinueButton(title: "Continue with Apple", systemImage: "apple.logo") {
                             // Trigger Sign in with Apple
                         }
                         
-                        ContinueButton(title: "Continue with Facebook", systemImage: "f.circle.fill") {
+                        AuthContinueButton(title: "Continue with Facebook", systemImage: "f.circle.fill") {
                             // Trigger Facebook sign-in
                         }
                         
-                        ContinueButton(title: "Continue with Google", systemImage: "g.circle.fill") {
+                        AuthContinueButton(title: "Continue with Google", systemImage: "g.circle.fill") {
                             // Trigger Google sign-in
                         }
                     }
@@ -76,39 +67,7 @@ struct CreateAccount: View {
     }
 }
 
-private struct ContinueButton: View {
-    let title: String
-    let systemImage: String
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 18, weight: .semibold))
-                Text(title)
-                    .font(Font.custom("halfre", size: 18))
-                Spacer()
-            }
-            .foregroundStyle(.black)
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.white)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .stroke(Color.black.opacity(0.85), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .contentShape(Rectangle())
-        .disabled(false)
-        .opacity(1.0)
-    }
-}
-
 #Preview {
     CreateAccount()
+        .environmentObject(AuthManager())
 }

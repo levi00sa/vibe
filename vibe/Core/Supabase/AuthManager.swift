@@ -15,11 +15,24 @@ class AuthManager: ObservableObject {
     @Published var isLoggedIn = false
     @Published var user: User?
     
+    private func isValid(_ session: Session?) -> Bool {
+        guard let session else { return false }
+        // New behavior note: if you opt-in to emitting the local session as the initial session,
+        // make sure to ignore expired sessions here so users aren't considered logged in.
+        return !session.isExpired
+    }
+    
     init() {
         Task{
             for await state in supabase.auth.authStateChanges{
-                isLoggedIn = state.session != nil
-                user = state.session?.user
+                let session = state.session
+                if isValid(session) {
+                    isLoggedIn = true
+                    user = session?.user
+                } else {
+                    isLoggedIn = false
+                    user = nil
+                }
             }
         }
     }

@@ -7,19 +7,41 @@
 
 import SwiftUI
 import MapKit
-import CoreLocation
-import Combine
+import PhotosUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct MapScreen: View {
+    private struct SelectedPin: Identifiable {
+        let id = UUID()
+        let coordinate: CLLocationCoordinate2D
+    }
+
+    @StateObject private var vm = MapScreenViewModel()
     @StateObject private var locationManager = MapLocationManager()
-    @State private var searchText = ""
-    @State private var nearbyItems: [NearbyItem] = []
+    @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var nearbyFriends: [FriendItem] = []
 
     var body: some View {
         ZStack {
-            Map(coordinateRegion: $locationManager.region, showsUserLocation: true)
+            MapReader { proxy in
+                Map(
+                    coordinateRegion: $vm.region,
+                    interactionModes: .all,
+                    showsUserLocation: true,
+                    annotationItems: vm.nearbyItems
+                ) { item in
+                    MapAnnotation(coordinate: item.coordinate) {
+                        floatingCard(text: item.title)
+                    }
+                }
                 .ignoresSafeArea()
+                .onTapGesture(coordinateSpace: .local) { screenPoint in
+                    guard let coordinate = proxy.convert(screenPoint, from: .local) else { return }
+                    vm.handleMapTap(coordinate)
+                }
+            }
 
             VStack(spacing: 0) {
                 topBar
@@ -28,12 +50,231 @@ struct MapScreen: View {
 
                 Spacer()
 
-                floatingCards
-
                 bottomSheet
+            }
+
+            if vm.isPresentingAddEvent {
+                Color.black.opacity(0.25)
+                    .ignoresSafeArea()
+                    .onTapGesture {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                            vm.closeAddEventSheet()
+                        }
+                    }
+
+                addEventOverlay
             }
         }
         .onAppear { locationManager.requestLocation() }
+        .onReceive(locationManager.$region) { vm.region = $0 }
+        .onChange(of: selectedPhotoItem) { newItem in
+            Task { await vm.loadPhotoData(from: newItem) }
+        }
+        .alert("Error", isPresented: errorAlertBinding) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(vm.errorMessage ?? "Unknown error")
+        }
+        .navigationBarBackButtonHidden(true)
+    }
+
+    private var selectedPinItems: [SelectedPin] {
+        guard let selectedPinCoordinate = vm.selectedPinCoordinate else { return [] }
+        return [SelectedPin(coordinate: selectedPinCoordinate)]
+    }
+
+    private var errorAlertBinding: Binding<Bool> {
+        Binding(
+            get: { vm.errorMessage != nil },
+            set: { if !$0 { vm.errorMessage = nil } }
+        )
+    }
+
+    private var addEventOverlay: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Drop a Pin!")
+                    .font(.custom("Airone", size: 22))
+                    .foregroundColor(.white)
+                Spacer(minLength: 10)
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        vm.showDatePicker.toggle()
+                    }
+                } label: {
+                    Image(systemName: vm.showDatePicker ? "calendar.badge.minus" : "calendar.badge.plus")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+            }
+
+            VStack(spacing: 10) {
+                TextField("What's the vibe?", text: $vm.newEventTitle)
+                    .disableAutocorrection(true)
+                    .padding(.horizontal, 12)
+                    .frame(height: 48)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.white)
+                    )
+
+                TextField("Description (optional)", text: $vm.newEventSubtitle)
+                    .disableAutocorrection(true)
+                    .padding(.horizontal, 12)
+                    .frame(height: 48)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.white)
+                    )
+
+                HStack(spacing: 10) {
+                    PhotosPicker(selection: $selectedPhotoItem, matching: .images, photoLibrary: .shared()) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "photo")
+                            Text(vm.selectedPhotoData == nil ? "Add Photo" : "Photo Added")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 12)
+                        .background(
+                            Capsule().fill(Color.white)
+                        )
+                    }
+
+                    Button {
+                        Task { await vm.pinSelectedLocation() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "mappin.and.ellipse")
+                            Text(vm.pinnedLocationName.isEmpty ? "Pin Location" : "Pinned")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 12)
+                        .background(
+                            Capsule().fill(Color.white)
+                        )
+                    }
+                    .disabled(vm.selectedPinCoordinate == nil)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if vm.selectedPinCoordinate == nil {
+                    Text("Tap map to select a location first.")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if !vm.pinnedLocationName.isEmpty {
+                    Text("Location: \(vm.pinnedLocationName)")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if vm.showDatePicker {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("When?")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                        HStack {
+                            Text("From")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.85))
+                                .frame(width: 40, alignment: .leading)
+                            DatePicker(
+                                "",
+                                selection: $vm.eventStartDate,
+                                in: Date()...,
+                                displayedComponents: [.date, .hourAndMinute]
+                            )
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                            .padding(.horizontal, 12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(height: 44)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                        }
+                        HStack {
+                            Text("To")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.85))
+                                .frame(width: 40, alignment: .leading)
+                            DatePicker(
+                                "",
+                                selection: $vm.eventEndDate,
+                                in: Date()...,
+                                displayedComponents: [.date, .hourAndMinute]
+                            )
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                            .padding(.horizontal, 12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(height: 44)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                        }
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+
+            HStack {
+                Button("Cancel") {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        vm.closeAddEventSheet()
+                    }
+                    vm.resetAddEventForm()
+                    selectedPhotoItem = nil
+                }
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.black.opacity(0.7))
+                .padding(.vertical, 10)
+                .padding(.horizontal, 18)
+                .background(
+                    Capsule()
+                        .fill(Color.white)
+                )
+                .overlay(
+                    Capsule()
+                        .stroke(Color.black.opacity(0.15), lineWidth: 1)
+                )
+
+                Spacer()
+
+                Button {
+                    Task {
+                        await vm.saveEvent()
+                        if !vm.isPresentingAddEvent {
+                            selectedPhotoItem = nil
+                        }
+                    }
+                } label: {
+                    Text("Shout")
+                        .font(.system(size: 16, weight: .bold))
+                        .padding(.horizontal, 18)
+                        .frame(height: 44)
+                        .background(
+                            Capsule().fill(Color.black.opacity(0.9))
+                        )
+                        .foregroundStyle(Color.white)
+                }
+            }
+            .padding(.top, 4)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color(red: 0.294, green: 0.471, blue: 0.965))
+        )
+        .padding(.horizontal, 16)
+        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .zIndex(1)
     }
 
     private var topBar: some View {
@@ -41,9 +282,12 @@ struct MapScreen: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.black.opacity(0.75))
-                TextField("search for events", text: $searchText)
-                    .autocapitalization(.none)
+                TextField("search map", text: $vm.searchText)
                     .disableAutocorrection(true)
+                    .submitLabel(.search)
+                    .onSubmit {
+                        Task { await vm.searchLocation() }
+                    }
             }
             .padding(.horizontal, 14)
             .frame(height: 52)
@@ -51,8 +295,10 @@ struct MapScreen: View {
                 Capsule().fill(Color.white.opacity(0.75))
             )
 
-            Button {} label: {
-                Image(systemName: "location.north.fill")
+            Button {
+                Task { await vm.searchLocation() }
+            } label: {
+                Image(systemName: "magnifyingglass")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(.black.opacity(0.8))
                     .frame(width: 52, height: 52)
@@ -61,30 +307,18 @@ struct MapScreen: View {
         }
     }
 
-    private var floatingCards: some View {
-        VStack(alignment: .trailing, spacing: 14) {
-            ForEach(Array(nearbyItems.prefix(2).enumerated()), id: \.element.id) { _, item in
-                floatingCard(text: item.title.uppercased())
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.horizontal, 20)
-        .padding(.bottom, 14)
-        .opacity(nearbyItems.isEmpty ? 0 : 1)
-    }
-
     private var bottomSheet: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("what’s nearby you?")
                 .font(.custom("NeulisCursive-SemiBold", size: 25))
 
-            if nearbyItems.isEmpty {
+            if vm.nearbyItems.isEmpty {
                 emptySectionCard(message: "No nearby events yet.")
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
-                        ForEach(nearbyItems) { item in
-                            nearbyCard(title: item.title, subtitle: item.subtitle)
+                        ForEach(vm.nearbyItems) { item in
+                            nearbyCard(title: item.title, subtitle: item.subtitle, photoData: item.photoData)
                         }
                     }
                 }
@@ -117,13 +351,31 @@ struct MapScreen: View {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(Color.white.opacity(0.92))
         )
+        .overlay(alignment: .topTrailing) {
+            Button {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                    vm.openAddEventSheet()
+                }
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(.black.opacity(0.85))
+                    .frame(width: 50, height: 50)
+                    .background(
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                    )
+                    .shadow(color: .black.opacity(0.15), radius: 10, y: 6)
+            }
+            .offset(x: -14, y: 4)
+        }
         .padding(.horizontal, 10)
         .padding(.bottom, 6)
     }
 
     private func floatingCard(text: String) -> some View {
         Text(text)
-            .font(.system(size: 18, weight: .black, design: .rounded))
+            .font(.custom("Airone", size: 18))
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .background(
@@ -132,15 +384,25 @@ struct MapScreen: View {
             )
     }
 
-    private func nearbyCard(title: String, subtitle: String) -> some View {
+    private func nearbyCard(title: String, subtitle: String, photoData: Data?) -> some View {
         ZStack(alignment: .bottomLeading) {
             RoundedRectangle(cornerRadius: 14)
                 .fill(Color.gray.opacity(0.3))
                 .frame(width: 255, height: 150)
 
+            #if canImport(UIKit)
+            if let photoData, let uiImage = UIImage(data: photoData) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 255, height: 150)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+            #endif
+
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 20, weight: .black, design: .rounded))
+                    .font(.custom("Airone", size: 20))
                     .foregroundStyle(.white)
                 Text(subtitle)
                     .font(.caption)
@@ -163,45 +425,9 @@ struct MapScreen: View {
     }
 }
 
-private struct NearbyItem: Identifiable {
-    let id = UUID()
-    let title: String
-    let subtitle: String
-}
-
-private struct FriendItem: Identifiable {
-    let id = UUID()
-    let handle: String
-}
-
-final class MapLocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
-    private let manager = CLLocationManager()
-
-    @Published var region = MKCoordinateRegion(
-        center: CLLocationCoordinate2D(latitude: 14.5995, longitude: 120.9842),
-        span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
-    )
-
-    override init() {
-        super.init()
-        manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyBest
-    }
-
-    func requestLocation() {
-        manager.requestWhenInUseAuthorization()
-        manager.startUpdatingLocation()
-    }
-
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let loc = locations.last else { return }
-        region.center = loc.coordinate
-    }
-}
-
-
 #Preview {
     NavigationStack {
         MapScreen()
+            .environmentObject(AuthManager())
     }
 }

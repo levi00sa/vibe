@@ -45,7 +45,7 @@ var body: some View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 24)
-                    
+                    //TODO: create another stack
                     // Tags
                     TagWrap(tags: [
                         "coffee", "thrifting", "creative",
@@ -230,4 +230,5 @@ struct VibeMovingBackground: View {
 
 #Preview {
     SplashScreen()
+        .environmentObject(AuthManager())
 }

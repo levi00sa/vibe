@@ -27,12 +27,7 @@ struct vibeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            VibeLandingPage()
-            if auth.isLoggedIn {
-                Text("Logged in!")
-            } else {
-                SplashScreen()
-            }
+            AppRootView()
         }
         .environmentObject(auth)
         .modelContainer(sharedModelContainer)

@@ -15,6 +15,13 @@ struct LoginScreen: View {
     @State private var isLoading: Bool = false
     @State private var errorMessage = ""
     @State private var showError: Bool = false
+    @State private var gotoMapScreen: Bool = false
+    
+    @State private var cooldownUntil: Date? = nil
+    private var isInCooldown: Bool {
+        if let until = cooldownUntil { return until > Date() }
+        return false
+    }
     
     var body: some View {
         ZStack {
@@ -22,21 +29,14 @@ struct LoginScreen: View {
         
             VStack(spacing: 24) {
                 Spacer()
-                VStack(alignment: .leading, spacing: -4) {
-                    Text("Welcome")
-                        .font(Font.custom("halfre", size: 48).weight(.bold))
-                        .foregroundStyle(.black)
-                    Text("back!")
-                        .font(Font.custom("halfre", size: 48).weight(.bold))
-                        .foregroundStyle(.black)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24)
+                OnboardingTitle(lineOne: "Welcome", lineTwo: "back!")
                 Spacer()
                 // Email field
                 TextField("Email", text: $email)
                     .textContentType(.emailAddress)
+                #if os(iOS)
                     .textInputAutocapitalization(.never)
+                #endif
                     .disableAutocorrection(true)
                     .padding()
                     .background(Capsule().stroke(Color.black, lineWidth: 1))
@@ -48,10 +48,16 @@ struct LoginScreen: View {
                     .background(Capsule().stroke(Color.black, lineWidth: 1))
                     .padding(.horizontal, 24)
                 
-                // Sign up button
-                Button(action: { Task { await signUp() } }) {
+                // Log in button
+                Button(action: { Task { await login() } }) {
                     if isLoading {
                         ProgressView().tint(.white).frame(maxWidth: .infinity)
+                    } else if isInCooldown, let until = cooldownUntil {
+                        let remaining = Int(until.timeIntervalSinceNow.rounded())
+                        Text("Try again in \(max(remaining, 1))s")
+                            .font(Font.custom("halfre", size: 20))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
                     } else {
                         Text("Log in")
                             .font(Font.custom("halfre", size: 20))
@@ -65,14 +71,21 @@ struct LoginScreen: View {
                     Capsule().fill(Color(red: 27/255, green: 163/255, blue: 121/255))
                 )
                 .padding(.horizontal, 24)
-                .disabled(isLoading || email.isEmpty || password.isEmpty)
+                .disabled(isLoading || email.isEmpty || password.isEmpty || isInCooldown)
                                     
-                VStack(spacing: 12) {
-                    ContinueButton(title: "Login with Apple", systemImage: "apple.logo") { }
-                    ContinueButton(title: "Login with Facebook", systemImage: "f.circle.fill") { }
-                    ContinueButton(title: "Login with Google", systemImage: "globe") { } // safer SF Symbol
+                VStack(alignment: .leading, spacing: 12) {
+                    AuthContinueButton(title: "Login with Apple", systemImage: "apple.logo") { }
+                    AuthContinueButton(title: "Login with Facebook", systemImage: "f.circle.fill") { }
+                    AuthContinueButton(title: "Login with Google", systemImage: "globe") { } // safer SF Symbol
                 }
+                .padding(.horizontal, 24)
                 Spacer()
+                
+                NavigationLink(destination: EmailSignup()) {
+                    Text("Need to create an account?")
+                        .font(Font.custom("halfre", size: 16))
+                        .foregroundColor(.black)
+                }
                 
                 NavigationLink(destination: LoginScreen()) {
                     Text("Forgot Password?")
@@ -82,6 +95,9 @@ struct LoginScreen: View {
                 .padding(.bottom, 24)
             }
         }
+        .navigationDestination(isPresented: $gotoMapScreen) {
+            MapScreen()
+        }
         .alert("Error", isPresented: $showError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -89,49 +105,26 @@ struct LoginScreen: View {
         }
     }
     
-    private func signUp() async {
+    private func login() async {
         isLoading = true
+        defer { isLoading = false }
+
         do {
-            try await auth.signUp(email: email, password: password)
+            try await auth.signIn(email: email, password: password)
+            cooldownUntil = nil
+            gotoMapScreen = true
         } catch {
-            errorMessage = error.localizedDescription
+            let message = error.localizedDescription.lowercased()
+            if message.contains("rate") || message.contains("too many") {
+                errorMessage = "Too many requests for this email. Please wait a moment and try again."
+                // Longer cooldown on rate limit errors
+                cooldownUntil = Calendar.current.date(byAdding: .second, value: 30, to: Date())
+            } else {
+                errorMessage = error.localizedDescription
+                cooldownUntil = nil
+            }
             showError = true
         }
-        isLoading = false
-    }
-}
-
-private struct ContinueButton: View {
-    let title: String
-    let systemImage: String
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 18, weight: .semibold))
-                Text(title)
-                    .font(Font.custom("halfre", size: 18))
-                Spacer()
-            }
-            .frame(width: 320, height: 20)
-            .foregroundStyle(.black)
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.white)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .stroke(Color.black.opacity(0.85), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .contentShape(Rectangle())
-        .disabled(false)
-        .opacity(1.0)
     }
 }
 

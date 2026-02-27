@@ -59,5 +59,6 @@ struct VibeLandingPage: View {
 
 #Preview {
     VibeLandingPage()
+        .environmentObject(AuthManager())
         .modelContainer(for: Item.self, inMemory: true)
 }
