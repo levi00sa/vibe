@@ -14,9 +14,9 @@ struct NearbyItem: Identifiable {
     let title: String
     let subtitle: String
     let photoData: Data?
-    let coordinate: CLLocationCoordinate2D
+    let coordinate: CLLocationCoordinate2D?
 
-    init(title: String, subtitle: String, photoData: Data? = nil, coordinate: CLLocationCoordinate2D = CLLocationCoordinate2D()) {
+    init(title: String, subtitle: String, photoData: Data? = nil, coordinate: CLLocationCoordinate2D? = nil) {
         self.title = title
         self.subtitle = subtitle
         self.photoData = photoData

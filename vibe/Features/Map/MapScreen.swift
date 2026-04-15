@@ -13,9 +13,16 @@ import UIKit
 #endif
 
 struct MapScreen: View {
-    private struct SelectedPin: Identifiable {
+    private enum OverlayKind {
+        case previewPin
+        case confirmedPin
+        case event(title: String)
+    }
+
+    private struct OverlayItem: Identifiable {
         let id = UUID()
         let coordinate: CLLocationCoordinate2D
+        let kind: OverlayKind
     }
 
     @StateObject private var vm = MapScreenViewModel()
@@ -30,10 +37,10 @@ struct MapScreen: View {
                     coordinateRegion: $vm.region,
                     interactionModes: .all,
                     showsUserLocation: true,
-                    annotationItems: vm.nearbyItems
+                    annotationItems: overlayItems
                 ) { item in
                     MapAnnotation(coordinate: item.coordinate) {
-                        floatingCard(text: item.title)
+                        overlayView(for: item)
                     }
                 }
                 .ignoresSafeArea()
@@ -62,13 +69,34 @@ struct MapScreen: View {
                         }
                     }
 
-                addEventOverlay
+                DropPinSheet(
+                    vm: vm,
+                    selectedPhotoItem: $selectedPhotoItem,
+                    onCancel: {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                            vm.closeAddEventSheet()
+                        }
+                        vm.resetAddEventForm()
+                        selectedPhotoItem = nil
+                    }
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .zIndex(1)
             }
         }
-        .onAppear { locationManager.requestLocation() }
+        .onAppear {
+            locationManager.requestLocation()
+            Task { await vm.loadPersistedEvents() }
+        }
         .onReceive(locationManager.$region) { vm.region = $0 }
         .onChange(of: selectedPhotoItem) { newItem in
-            Task { await vm.loadPhotoData(from: newItem) }
+            guard let newItem else {
+                vm.selectedPhotoData = nil
+                return
+            }
+            Task {
+                vm.selectedPhotoData = try? await newItem.loadTransferable(type: Data.self)
+            }
         }
         .alert("Error", isPresented: errorAlertBinding) {
             Button("OK", role: .cancel) {}
@@ -78,9 +106,39 @@ struct MapScreen: View {
         .navigationBarBackButtonHidden(true)
     }
 
-    private var selectedPinItems: [SelectedPin] {
-        guard let selectedPinCoordinate = vm.selectedPinCoordinate else { return [] }
-        return [SelectedPin(coordinate: selectedPinCoordinate)]
+    private var overlayItems: [OverlayItem] {
+        var items: [OverlayItem] = []
+        if let preview = vm.previewPinCoordinate {
+            items.append(OverlayItem(coordinate: preview, kind: .previewPin))
+        }
+        if let confirmed = vm.confirmedPinCoordinate {
+            items.append(OverlayItem(coordinate: confirmed, kind: .confirmedPin))
+        }
+        items.append(
+            contentsOf: vm.nearbyItems.compactMap { event in
+                guard let coordinate = event.coordinate else { return nil }
+                return OverlayItem(coordinate: coordinate, kind: .event(title: event.title))
+            }
+        )
+        return items
+    }
+
+    @ViewBuilder
+    private func overlayView(for item: OverlayItem) -> some View {
+        switch item.kind {
+        case .previewPin:
+            Circle()
+                .fill(Color.orange)
+                .frame(width: 16, height: 16)
+                .overlay(Circle().stroke(Color.white, lineWidth: 2))
+        case .confirmedPin:
+            Circle()
+                .fill(Color.red)
+                .frame(width: 16, height: 16)
+                .overlay(Circle().stroke(Color.white, lineWidth: 2))
+        case let .event(title):
+            floatingCard(text: title)
+        }
     }
 
     private var errorAlertBinding: Binding<Bool> {
@@ -147,7 +205,7 @@ struct MapScreen: View {
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "mappin.and.ellipse")
-                            Text(vm.pinnedLocationName.isEmpty ? "Pin Location" : "Pinned")
+                            Text(vm.confirmedPinCoordinate == nil ? "Pin Location" : "Pinned")
                         }
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.black)
@@ -157,12 +215,17 @@ struct MapScreen: View {
                             Capsule().fill(Color.white)
                         )
                     }
-                    .disabled(vm.selectedPinCoordinate == nil)
+                    .disabled(vm.previewPinCoordinate == nil)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if vm.selectedPinCoordinate == nil {
-                    Text("Tap map to select a location first.")
+                if vm.previewPinCoordinate == nil {
+                    Text("Tap map to preview a location.")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else if vm.confirmedPinCoordinate == nil {
+                    Text("Press Pin Location to confirm.")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.9))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -389,7 +452,7 @@ struct MapScreen: View {
             RoundedRectangle(cornerRadius: 14)
                 .fill(Color.gray.opacity(0.3))
                 .frame(width: 255, height: 150)
-
+            //add tag for You, others who made the event
             #if canImport(UIKit)
             if let photoData, let uiImage = UIImage(data: photoData) {
                 Image(uiImage: uiImage)
@@ -411,7 +474,7 @@ struct MapScreen: View {
             .padding(12)
         }
     }
-
+ 
     private func emptySectionCard(message: String) -> some View {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
             .fill(Color.black.opacity(0.06))

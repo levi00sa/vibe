@@ -8,9 +8,7 @@
 import Foundation
 import MapKit
 import CoreLocation
-import PhotosUI
 import Combine
-import _PhotosUI_SwiftUI
 
 @MainActor
 final class MapScreenViewModel: ObservableObject {
@@ -20,7 +18,8 @@ final class MapScreenViewModel: ObservableObject {
         center: CLLocationCoordinate2D(latitude: 14.5995, longitude: 120.9842),
         span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
     )
-    @Published var selectedPinCoordinate: CLLocationCoordinate2D? = nil
+    @Published var previewPinCoordinate: CLLocationCoordinate2D? = nil
+    @Published var confirmedPinCoordinate: CLLocationCoordinate2D? = nil
     @Published var pinnedLocationName: String = ""
 
     @Published var isPresentingAddEvent = false
@@ -45,16 +44,9 @@ final class MapScreenViewModel: ObservableObject {
     }
 
     func handleMapTap(_ coordinate: CLLocationCoordinate2D) {
-        selectedPinCoordinate = coordinate
+        previewPinCoordinate = coordinate
+        confirmedPinCoordinate = nil
         pinnedLocationName = ""
-    }
-
-    func loadPhotoData(from item: PhotosPickerItem?) async {
-        guard let item else {
-            selectedPhotoData = nil
-            return
-        }
-        selectedPhotoData = try? await item.loadTransferable(type: Data.self)
     }
 
     func searchLocation() async {
@@ -75,18 +67,17 @@ final class MapScreenViewModel: ObservableObject {
                 center: coordinate,
                 span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
             )
-            selectedPinCoordinate = coordinate
-            pinnedLocationName = item.name
-                ?? [item.placemark.locality, item.placemark.administrativeArea]
-                    .compactMap { $0 }
-                    .joined(separator: ", ")
+            previewPinCoordinate = coordinate
+            confirmedPinCoordinate = nil
+            pinnedLocationName = ""
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     func pinSelectedLocation() async {
-        guard let coordinate = selectedPinCoordinate else { return }
+        guard let coordinate = previewPinCoordinate else { return }
+        confirmedPinCoordinate = coordinate
 
         // Use CLGeocoder's async/await reverse geocoding
         let geocoder = CLGeocoder()
@@ -110,7 +101,18 @@ final class MapScreenViewModel: ObservableObject {
 
     func saveEvent() async {
         let trimmedTitle = newEventTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTitle.isEmpty else { return }
+        guard !trimmedTitle.isEmpty else {
+            errorMessage = "Please add a title for your event."
+            return
+        }
+        guard eventEndDate >= eventStartDate else {
+            errorMessage = "End time must be after start time."
+            return
+        }
+        guard let pin = confirmedPinCoordinate else {
+            errorMessage = "Tap a location and pin it before shouting."
+            return
+        }
 
         do {
             try await eventManager.saveEvent(
@@ -128,7 +130,6 @@ final class MapScreenViewModel: ObservableObject {
                 ? "\(formatter.string(from: eventStartDate)) -> \(formatter.string(from: eventEndDate))"
                 : "\(newEventSubtitle) · \(formatter.string(from: eventStartDate)) -> \(formatter.string(from: eventEndDate))"
 
-            guard let pin = selectedPinCoordinate else { return }
             let item = NearbyItem(
                 //id: UUID().uuidString,
                 title: trimmedTitle,
@@ -145,15 +146,37 @@ final class MapScreenViewModel: ObservableObject {
         }
     }
 
+    func loadPersistedEvents() async {
+        do {
+            let events = try await eventManager.fetchEvents()
+            let formatter = DateFormatter()
+            formatter.dateFormat = "MMM d, h:mm a"
+
+            nearbyItems = events.map { event in
+                let subtitleBase = event.description ?? event.locationName ?? ""
+                let time = "\(formatter.string(from: event.startDate)) -> \(formatter.string(from: event.endDate))"
+                let subtitle = subtitleBase.isEmpty ? time : "\(subtitleBase) · \(time)"
+                return NearbyItem(
+                    title: event.title,
+                    subtitle: subtitle,
+                    photoData: nil,
+                    coordinate: nil
+                )
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func resetAddEventForm() {
         newEventTitle = ""
         newEventSubtitle = ""
         eventStartDate = Date()
         eventEndDate = Date().addingTimeInterval(3600)
         selectedPhotoData = nil
-        selectedPinCoordinate = nil
+        previewPinCoordinate = nil
+        confirmedPinCoordinate = nil
         pinnedLocationName = ""
         showDatePicker = false
     }
 }
-
